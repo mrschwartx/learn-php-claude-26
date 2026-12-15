@@ -28,6 +28,7 @@
   - [Menjalankan Worker Jangka Panjang dengan systemd](#menjalankan-worker-jangka-panjang-dengan-systemd)
 - [Latihan](#latihan)
 - [Penutup Course](#penutup-course)
+  - [Roadmap Terkait](#roadmap-terkait)
 
 ---
 
@@ -1166,6 +1167,21 @@ Anda telah menempuh seluruh peta jalan PHP: dari **dasar bahasa** (sintaks, tipe
 3. Perkuat fondasi lintas bahasa: **SQL tingkat lanjut**, desain API (REST, OpenAPI), arsitektur (SOLID, DDD, hexagonal), antrean dan event, serta observabilitas.
 4. Ikuti perkembangan bahasa lewat [php.net/releases](https://www.php.net/releases/), daftar **RFC** di wiki.php.net, dan dokumentasi tiap versi baru (PHP 8.5 dan 8.6 membawa fitur seperti pipe operator dan partial function application).
 5. Terus gunakan **peta jalan** pada `references/php.pdf` sebagai daftar periksa: setiap kotak yang belum Anda kuasai adalah topik berikutnya.
+6. Lanjutkan ke **roadmap terkait** di bawah sesuai arah karier Anda.
+
+### Roadmap Terkait
+
+Bagian bawah `references/php.pdf` menunjuk ke empat *Related Roadmaps*, dan cabang *Performance Optimization* menyediakan kotak *Visit DevOps Beginner Roadmap*. Berikut cara memakainya setelah course ini:
+
+| Roadmap | Untuk apa | Tautan |
+|---|---|---|
+| **Backend Development** | Memperluas PHP ke gambaran backend yang lebih luas: desain API, database, cache, autentikasi, antrean pesan, dan keamanan | [roadmap.sh/backend](https://roadmap.sh/backend) |
+| **DevOps Engineering** | Menjalankan aplikasi PHP di produksi: CI/CD, container, *infrastructure as code*, dan monitoring; menyambung ke Nginx + PHP-FPM, Docker Compose, dan systemd di modul ini | [roadmap.sh/devops](https://roadmap.sh/devops) |
+| **DevOps Beginner** (kotak *Visit DevOps Beginner Roadmap* pada PDF) | Pintu masuk ke dunia operasi bagi developer: deploy, scaling, monitoring, dan pemeliharaan aplikasi. Cocok sebagai langkah berikutnya setelah Modul 14 dan 15 | [roadmap.sh/devops-beginner](https://roadmap.sh/devops-beginner) |
+| **System Design** | Merancang sistem yang skalabel: load balancing, caching, replikasi, dan sharding (lanjutan dari [Modul 8](08-database.md#810-advanced-database-techniques) dan [Modul 14](14-performance-debugging.md)) | [roadmap.sh/system-design](https://roadmap.sh/system-design) |
+| **Software Architect** | Keputusan arsitektur dan trade-off di tingkat tim atau perusahaan | [roadmap.sh/software-architect](https://roadmap.sh/software-architect) |
+
+Saran urutan: **Backend Development** untuk memperluas wawasan, lalu **DevOps Beginner** bila Anda ingin ikut mengelola deployment, dan **System Design** atau **Software Architect** setelah Anda punya pengalaman membangun beberapa aplikasi nyata.
 
 ---
 

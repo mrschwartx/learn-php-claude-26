@@ -14,6 +14,7 @@
   - [8.7 Connection Pooling](#87-connection-pooling)
   - [8.8 Performance Optimization](#88-performance-optimization)
   - [8.9 Database Migrations](#89-database-migrations)
+  - [8.10 Advanced Database Techniques](#810-advanced-database-techniques)
 - [Praktik](#praktik)
   - [Menyiapkan Database Praktik](#menyiapkan-database-praktik)
   - [CRUD dengan PDO](#crud-dengan-pdo)
@@ -21,6 +22,7 @@
   - [Mengenali dan Memperbaiki N+1 Query serta Index](#mengenali-dan-memperbaiki-n1-query-serta-index)
   - [Repository dan Mini Data Mapper](#repository-dan-mini-data-mapper)
   - [Migrasi dengan Runner Sederhana](#migrasi-dengan-runner-sederhana)
+  - [Teknik Database Lanjutan dengan SQLite](#teknik-database-lanjutan-dengan-sqlite)
   - [MySQL dengan Docker Compose (MySQLi dan PDO)](#mysql-dengan-docker-compose-mysqli-dan-pdo)
 - [Latihan](#latihan)
 
@@ -215,6 +217,52 @@ Prinsip migrasi yang sehat:
 - Pada tabel besar, perubahan skema bisa **mengunci tabel**; gunakan strategi *expand/contract* (tambah kolom baru → salin data → ganti pemakaian → hapus kolom lama) dan alat *online schema change*.
 - Pisahkan perubahan **skema** dari perubahan **data** (seeder).
 - Jalankan migrasi sebagai langkah terpisah di pipeline deploy, sebelum atau sesudah rilis kode sesuai strategi.
+
+### 8.10 Advanced Database Techniques
+
+Setelah CRUD, transaksi, ORM, dan migrasi, ada teknik yang **memindahkan pekerjaan ke database** atau mengatur bagaimana data disimpan agar tetap cepat dan benar ketika aplikasi membesar. Database dirancang untuk operasi berbasis himpunan (*set-based*), sehingga satu query yang tepat hampir selalu mengalahkan loop PHP yang mengambil lalu menghitung sendiri.
+
+| Teknik | Kegunaan | Dukungan dan catatan |
+|---|---|---|
+| **View** | Query kompleks yang disimpan dengan nama; dipakai seperti tabel (`SELECT * FROM ringkasan_pelanggan`) | Semua database. Hasil dihitung ulang tiap dibaca, jadi tidak otomatis lebih cepat |
+| **Materialized view** | View yang hasilnya **disimpan fisik** dan diperbarui berkala | Native di PostgreSQL (`REFRESH MATERIALIZED VIEW`). MySQL dan SQLite tidak punya: pakai tabel ringkasan yang diisi ulang oleh job terjadwal |
+| **Trigger** | Kode SQL yang jalan otomatis saat `INSERT`/`UPDATE`/`DELETE` | Audit log, menjaga kolom turunan. Mudah menjadi logika **tersembunyi**, jadi pakai seperlunya |
+| **Stored procedure / function** | Rutin SQL yang disimpan di server dan dipanggil dengan `CALL` | MySQL dan PostgreSQL. SQLite **tidak** mendukungnya. Berguna untuk operasi data besar yang mahal jika bolak-balik ke PHP |
+| **Upsert** | *Insert* atau *update* dalam satu pernyataan atomik | MySQL: `ON DUPLICATE KEY UPDATE`; PostgreSQL dan SQLite: `ON CONFLICT ... DO UPDATE`. Tidak ada race condition "cek dulu lalu insert" |
+| **CTE** (`WITH`) dan **recursive CTE** | Memecah query rumit menjadi langkah bernama; recursive untuk hierarki (kategori bersarang, struktur organisasi) | MySQL 8.0+, PostgreSQL, SQLite 3.8.3+ |
+| **Window function** | Menghitung peringkat, total berjalan, dan selisih antar baris **tanpa** menggabungkan baris (`RANK() OVER`, `SUM() OVER`, `LAG`) | MySQL 8.0+, PostgreSQL, SQLite 3.25+ |
+| **Savepoint** | Titik pembatalan **di dalam** transaksi sehingga sebagian langkah bisa di-rollback | `SAVEPOINT x`, `ROLLBACK TO x`, `RELEASE x`. PDO tidak punya transaksi bersarang, jadi jalankan lewat `exec()` |
+| **Kolom JSON** | Menyimpan atribut yang bentuknya berubah-ubah dan membuat query ke dalamnya | MySQL tipe `JSON`, PostgreSQL `JSONB`, SQLite fungsi `json_extract`. Jangan dipakai menggantikan kolom biasa untuk data yang sering difilter atau di-*join* |
+| **Full-text search** | Pencarian kata/relevansi, bukan sekadar `LIKE '%kata%'` | MySQL `FULLTEXT`, PostgreSQL `tsvector`, SQLite `FTS5`. Untuk skala besar atau relevansi canggih, pertimbangkan mesin pencari khusus seperti Elasticsearch |
+| **Index lanjutan** | *Composite*, *covering* (semua kolom query ada di index), *partial* (hanya sebagian baris), dan *expression index* | Partial: PostgreSQL dan SQLite (MySQL tidak). Periksa efeknya dengan `EXPLAIN` |
+| **Partitioning** | Memecah satu tabel besar menjadi beberapa **partisi** (misalnya per bulan) di dalam satu server | MySQL dan PostgreSQL. Mempercepat query yang memfilter kolom partisi dan memudahkan membuang data lama |
+| **Replication dan read/write splitting** | Salinan database (*replica*) untuk membagi beban baca | Lihat [8.8](#88-performance-optimization): waspadai *replication lag* |
+| **Sharding** | Membagi data ke **beberapa server** berdasarkan kunci (misal `tenant_id`) | Langkah terakhir: menambah kompleksitas besar pada query lintas-shard, transaksi, dan migrasi |
+
+Memanggil *stored procedure* dari PHP memakai prepared statement seperti query biasa. Contoh MySQL (**belum dijalankan** di lingkungan penyusunan karena membutuhkan server MySQL):
+
+```sql
+-- Di klien mysql; DELIMITER adalah perintah klien, bukan SQL, jadi TIDAK dipakai lewat PDO
+DELIMITER //
+CREATE PROCEDURE total_pelanggan(IN p_id INT, OUT p_total BIGINT)
+BEGIN
+    SELECT COALESCE(SUM(total), 0) INTO p_total FROM pesanan WHERE pelanggan_id = p_id;
+END //
+DELIMITER ;
+```
+
+```php
+$pdo->prepare('CALL total_pelanggan(?, @total)')->execute([1]);
+echo $pdo->query('SELECT @total')->fetchColumn();
+```
+
+Pedoman memilih dan menghindari jebakan:
+
+- **Versikan semuanya.** View, trigger, dan procedure adalah bagian skema: buat lewat **migrasi** ([8.9](#89-database-migrations)), bukan dengan mengetik di klien database.
+- **Logika bisnis penting sebaiknya tetap di kode aplikasi** yang bisa diuji dan di-*review*. Trigger dan procedure sulit di-*debug* dan tidak terlihat dari kode PHP.
+- **Upsert dan kolom auto-increment:** percobaan *insert* yang berakhir sebagai *update* bisa tetap menghabiskan satu nomor ID, sehingga ID punya celah. Jangan pernah mengandalkan ID yang berurutan tanpa celah.
+- **Ukur sebelum menambah kompleksitas.** Urutan wajarnya: index dan perbaikan query, lalu cache, lalu replica, lalu partitioning, dan baru terakhir sharding.
+- **Sintaks berbeda antar database.** Query builder dan ORM tidak menutupi perbedaan fitur lanjutan; baca dokumentasi database yang Anda pakai.
 
 ## Praktik
 
@@ -658,6 +706,182 @@ Tabel tersisa: migrations
 
 Inilah cara kerja inti Laravel Migrations, Phinx, dan Doctrine Migrations: tabel pencatat (`migrations`), urutan nama berversi, `up`/`down`, dan **batch**. Alat sungguhan menambahkan generator, pembangun skema (*schema builder*), dan penanganan khusus per database.
 
+### Teknik Database Lanjutan dengan SQLite
+
+Contoh ini memakai `db.php` dari bagian pertama Praktik dan menjalankan hampir semua teknik pada [8.10](#810-advanced-database-techniques) yang tersedia di SQLite: view, trigger, upsert, CTE, window function, savepoint, kolom JSON, index lanjutan, dan full-text search. *Stored procedure* tidak ada di SQLite, jadi contohnya ada di teori. Simpan sebagai `db-lanjutan.php` di folder yang sama dengan `db.php`:
+
+```php
+<?php
+// db-lanjutan.php
+declare(strict_types=1);
+require __DIR__ . '/db.php';
+
+$pdo = koneksi();
+buatSkema($pdo);
+$pdo->exec("INSERT INTO pelanggan (nama, email) VALUES
+    ('Ani', 'ani@contoh.id'), ('Budi', 'budi@contoh.id'), ('Citra', 'citra@contoh.id')");
+$pdo->exec("INSERT INTO pesanan (pelanggan_id, total, status) VALUES
+    (1, 100000, 'dibayar'), (1, 250000, 'dibayar'), (2, 75000, 'baru'),
+    (2, 50000, 'dibayar'), (3, 300000, 'dibayar'), (1, 40000, 'baru')");
+
+function tampil(string $judul, array $baris): void
+{
+    echo "\n== $judul\n";
+    foreach ($baris as $b) {
+        echo '  ', json_encode($b, JSON_UNESCAPED_UNICODE), "\n";
+    }
+}
+
+// 1) VIEW: query kompleks yang disimpan dengan nama
+$pdo->exec('
+    CREATE VIEW ringkasan_pelanggan AS
+    SELECT p.id, p.nama, COUNT(o.id) AS jumlah_pesanan, COALESCE(SUM(o.total), 0) AS total_belanja
+    FROM pelanggan p LEFT JOIN pesanan o ON o.pelanggan_id = p.id
+    GROUP BY p.id, p.nama
+');
+tampil('VIEW ringkasan_pelanggan', $pdo->query('SELECT * FROM ringkasan_pelanggan ORDER BY id')->fetchAll());
+
+// 2) TRIGGER: audit otomatis perubahan status
+$pdo->exec('CREATE TABLE log_status (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, pesanan_id INTEGER NOT NULL,
+    lama TEXT NOT NULL, baru TEXT NOT NULL)');
+$pdo->exec('
+    CREATE TRIGGER trg_log_status AFTER UPDATE OF status ON pesanan
+    WHEN OLD.status <> NEW.status
+    BEGIN
+        INSERT INTO log_status (pesanan_id, lama, baru) VALUES (OLD.id, OLD.status, NEW.status);
+    END
+');
+$pdo->exec("UPDATE pesanan SET status = 'dibayar' WHERE id = 3");
+$pdo->exec("UPDATE pesanan SET status = 'dibayar' WHERE id = 4"); // sama: trigger tidak jalan
+tampil('TRIGGER log_status', $pdo->query('SELECT pesanan_id, lama, baru FROM log_status')->fetchAll());
+
+// 3) UPSERT: insert atau update dalam satu pernyataan atomik
+$upsert = $pdo->prepare('
+    INSERT INTO pelanggan (nama, email) VALUES (:nama, :email)
+    ON CONFLICT(email) DO UPDATE SET nama = excluded.nama
+');
+$upsert->execute(['nama' => 'Ani Wijaya', 'email' => 'ani@contoh.id']);   // email ada -> UPDATE
+$upsert->execute(['nama' => 'Dewi', 'email' => 'dewi@contoh.id']);        // baru -> INSERT
+tampil('UPSERT', $pdo->query('SELECT id, nama, email FROM pelanggan ORDER BY id')->fetchAll());
+
+// 4) CTE + window function
+tampil('CTE + RANK()', $pdo->query("
+    WITH belanja AS (
+        SELECT pelanggan_id, SUM(total) AS total FROM pesanan
+        WHERE status = 'dibayar' GROUP BY pelanggan_id
+    )
+    SELECT p.nama, b.total, RANK() OVER (ORDER BY b.total DESC) AS peringkat
+    FROM belanja b JOIN pelanggan p ON p.id = b.pelanggan_id
+    ORDER BY peringkat
+")->fetchAll());
+
+tampil('Running total (SUM OVER)', $pdo->query('
+    SELECT id, total, SUM(total) OVER (ORDER BY id) AS kumulatif
+    FROM pesanan WHERE pelanggan_id = 1 ORDER BY id
+')->fetchAll());
+
+tampil('Recursive CTE', $pdo->query('
+    WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < 5)
+    SELECT group_concat(x) AS angka FROM n
+')->fetchAll());
+
+// 5) SAVEPOINT: "transaksi bersarang"
+$pdo->beginTransaction();
+$pdo->exec("INSERT INTO pelanggan (nama, email) VALUES ('Eko', 'eko@contoh.id')");
+$pdo->exec('SAVEPOINT langkah_opsional');
+$pdo->exec("INSERT INTO pelanggan (nama, email) VALUES ('Fani', 'fani@contoh.id')");
+$pdo->exec('ROLLBACK TO langkah_opsional');   // batalkan Fani saja
+$pdo->exec('RELEASE langkah_opsional');
+$pdo->commit();
+tampil('SAVEPOINT (Eko ada, Fani tidak)', $pdo->query("SELECT nama FROM pelanggan WHERE nama IN ('Eko','Fani')")->fetchAll());
+
+// 6) Kolom JSON
+$pdo->exec('ALTER TABLE pesanan ADD COLUMN atribut TEXT');
+$pdo->exec("UPDATE pesanan SET atribut = '{\"kurir\":\"jne\",\"hadiah\":true}' WHERE id = 1");
+$pdo->exec("UPDATE pesanan SET atribut = '{\"kurir\":\"sicepat\",\"hadiah\":false}' WHERE id = 2");
+tampil("JSON: kurir 'jne'", $pdo->query("
+    SELECT id, json_extract(atribut, '$.kurir') AS kurir FROM pesanan
+    WHERE json_extract(atribut, '$.kurir') = 'jne'
+")->fetchAll());
+
+// 7) Index lanjutan: partial + covering, dicek lewat EXPLAIN QUERY PLAN
+$pdo->exec("CREATE INDEX idx_pesanan_baru ON pesanan (pelanggan_id) WHERE status = 'baru'");
+$pdo->exec('CREATE INDEX idx_pesanan_cover ON pesanan (pelanggan_id, total)');
+foreach ([
+    "SELECT id FROM pesanan WHERE status = 'baru' AND pelanggan_id = 2",
+    'SELECT SUM(total) FROM pesanan WHERE pelanggan_id = 1',
+] as $sql) {
+    $rencana = $pdo->query("EXPLAIN QUERY PLAN $sql")->fetchAll(PDO::FETCH_COLUMN, 3);
+    echo "\n== PLAN: $sql\n  ", implode(' | ', $rencana), "\n";
+}
+
+// 8) FTS5 (opsional, tergantung build SQLite)
+try {
+    $pdo->exec('CREATE VIRTUAL TABLE artikel USING fts5(judul, isi)');
+    $pdo->exec("INSERT INTO artikel VALUES ('Belajar PDO', 'prepared statement mencegah SQL injection'),
+                                           ('Cache Redis', 'menyimpan hasil query yang mahal')");
+    tampil('FTS5 MATCH "injection"', $pdo->query("SELECT judul FROM artikel WHERE artikel MATCH 'injection'")->fetchAll());
+} catch (PDOException $e) {
+    echo "\n== FTS5 tidak tersedia: ", $e->getMessage(), "\n";
+}
+```
+
+Jalankan `php db-lanjutan.php`:
+
+```
+== VIEW ringkasan_pelanggan
+  {"id":1,"nama":"Ani","jumlah_pesanan":3,"total_belanja":390000}
+  {"id":2,"nama":"Budi","jumlah_pesanan":2,"total_belanja":125000}
+  {"id":3,"nama":"Citra","jumlah_pesanan":1,"total_belanja":300000}
+
+== TRIGGER log_status
+  {"pesanan_id":3,"lama":"baru","baru":"dibayar"}
+
+== UPSERT
+  {"id":1,"nama":"Ani Wijaya","email":"ani@contoh.id"}
+  {"id":2,"nama":"Budi","email":"budi@contoh.id"}
+  {"id":3,"nama":"Citra","email":"citra@contoh.id"}
+  {"id":5,"nama":"Dewi","email":"dewi@contoh.id"}
+
+== CTE + RANK()
+  {"nama":"Ani Wijaya","total":350000,"peringkat":1}
+  {"nama":"Citra","total":300000,"peringkat":2}
+  {"nama":"Budi","total":125000,"peringkat":3}
+
+== Running total (SUM OVER)
+  {"id":1,"total":100000,"kumulatif":100000}
+  {"id":2,"total":250000,"kumulatif":350000}
+  {"id":6,"total":40000,"kumulatif":390000}
+
+== Recursive CTE
+  {"angka":"1,2,3,4,5"}
+
+== SAVEPOINT (Eko ada, Fani tidak)
+  {"nama":"Eko"}
+
+== JSON: kurir 'jne'
+  {"id":1,"kurir":"jne"}
+
+== PLAN: SELECT id FROM pesanan WHERE status = 'baru' AND pelanggan_id = 2
+  SEARCH pesanan USING COVERING INDEX idx_pesanan_baru (pelanggan_id=?)
+
+== PLAN: SELECT SUM(total) FROM pesanan WHERE pelanggan_id = 1
+  SEARCH pesanan USING COVERING INDEX idx_pesanan_cover (pelanggan_id=?)
+
+== FTS5 MATCH "injection"
+  {"judul":"Belajar PDO"}
+```
+
+Hal yang perlu dibaca dari keluaran:
+
+- **Trigger** hanya mencatat satu baris: pesanan 3 berubah dari `baru` ke `dibayar`, sedangkan pesanan 4 sudah `dibayar` sehingga klausa `WHEN OLD.status <> NEW.status` mencegah trigger berjalan.
+- **Upsert**: `ani@contoh.id` sudah ada sehingga hanya namanya yang diperbarui (`Ani Wijaya`); `dewi@contoh.id` baru sehingga ditambahkan. Perhatikan Dewi bernomor `id` **5**, bukan 4: percobaan yang berakhir sebagai *update* tetap menghabiskan satu nomor (celah ID, seperti dijelaskan pada 8.10).
+- **Window function** `RANK() OVER` memberi peringkat tanpa menggabungkan baris, dan `SUM(total) OVER (ORDER BY id)` menghasilkan total berjalan 100.000 → 350.000 → 390.000.
+- **Savepoint**: `Eko` tersimpan, `Fani` dibatalkan, padahal keduanya berada dalam satu transaksi yang akhirnya di-*commit*.
+- **Rencana query**: query pertama memakai *partial index* `idx_pesanan_baru` dan yang kedua *covering index* `idx_pesanan_cover` (kata `COVERING` berarti data cukup dibaca dari index tanpa menyentuh tabel). Teks rencana bisa sedikit berbeda antar versi SQLite.
+- **FTS5** bergantung pada cara SQLite di-*build*. Bila `CREATE VIRTUAL TABLE ... fts5` gagal di mesin Anda, skrip mencetak pesan dan bagian lainnya tetap valid.
+
 ### MySQL dengan Docker Compose (MySQLi dan PDO)
 
 Bagian ini **belum dijalankan** di lingkungan penyusunan (membutuhkan Docker dan MySQL). Ikuti sebagai panduan dan sesuaikan versi image.
@@ -734,6 +958,7 @@ Bersihkan dengan `docker compose down -v`. Dengan `PDO::ATTR_EMULATE_PREPARES =>
 3. Ambil tabel dengan 100.000 baris (isi dengan loop dalam satu transaksi). Tulis laporan penjualan dengan pola N+1, ukur waktunya dengan `hrtime(true)`, lalu perbaiki dengan JOIN dan `CREATE INDEX`. Bandingkan hasil `EXPLAIN QUERY PLAN` sebelum dan sesudah, lalu implementasikan **keyset pagination** dan bandingkan dengan `LIMIT/OFFSET` pada halaman ke-4000.
 4. Perluas mini data mapper pada praktik: tambahkan `PesananRepository` dengan relasi ke `Pelanggan` (muat pelanggan sekaligus dengan satu query JOIN), buat versi `InMemoryPelangganRepository` untuk pengujian, dan tunjukkan bahwa kode bisnis yang sama bekerja dengan keduanya lewat interface. Jelaskan perbedaan Active Record dan Data Mapper beserta kapan masing-masing cocok.
 5. Perluas runner migrasi: tambahkan perintah `status` (daftar migrasi dan statusnya), `rollback --step=N`, dan pembuatan file migrasi baru bernama berstempel waktu. Setelah itu, jelaskan strategi *expand/contract* untuk mengganti nama kolom `nama` menjadi `nama_lengkap` pada tabel produksi berukuran besar tanpa downtime, dan sebutkan setidaknya satu alat migrasi sungguhan beserta cara memakainya.
+6. Perluas `db-lanjutan.php`: (a) buat view `pelanggan_vip` untuk pelanggan dengan total belanja `dibayar` di atas Rp 300.000 dan jelaskan mengapa view tidak otomatis lebih cepat dari query aslinya; (b) buat trigger yang menolak (lewat `RAISE(ABORT, ...)`) perubahan status dari `dibayar` kembali ke `baru`; (c) tulis query window function yang menampilkan, untuk tiap pesanan, selisih total terhadap pesanan sebelumnya milik pelanggan yang sama memakai `LAG()`; (d) buat tabel `statistik_harian (tanggal TEXT PRIMARY KEY, jumlah INTEGER)` dan tulis upsert yang menambah `jumlah` (`jumlah = jumlah + excluded.jumlah`, bukan menimpanya) saat tanggal sudah ada. Terakhir, tulis dalam bentuk paragraf kapan Anda memilih **partitioning**, **read replica**, atau **sharding** untuk tabel `pesanan` yang tumbuh ratusan juta baris, dan urutan langkah yang Anda ambil sebelum sampai ke sharding.
 
 ---
 

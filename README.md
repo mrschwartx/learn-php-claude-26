@@ -37,7 +37,7 @@ PHP melengkapi seri course Anda dari sudut **bahasa dan aplikasi web**: Docker/K
 | File Handling (`require` / `require_once` / `include` / `include_once`, Writing Files, Reading Files, File Permissions, File Operations), JSON Processing, CSV Processing, XML Processing | [5](05-file-handling.md) |
 | HTTP / Request Handling (HTTP Methods, `$_GET` / `$_POST` / `$_REQUEST` / `$_SERVER`, Super Global Variables, Form Processing, File Uploads), State Management (Cookies, Sessions) | [6](06-http-request-handling.md) |
 | Basics of Security (Input Validation, XSS Prevention, SQL Injection, CSRF Protection, Password Hashing, Auth Mechanisms, Sanitization Techniques) | [7](07-keamanan.md) |
-| Working with Databases (PDO / MySQLi, Database Connectivity, Object-Relational Mapping, Database Transactions, Connection Pooling, Performance Optimization, Database Migrations) | [8](08-database.md) |
+| Working with Databases (PDO / MySQLi, Database Connectivity, Object-Relational Mapping, Database Transactions, Connection Pooling, Performance Optimization, Database Migrations, Advanced Database Techniques) | [8](08-database.md#810-advanced-database-techniques) |
 | Object Oriented Programming: Classes and Objects, Constructor / Destructor, Properties and Methods, Access Specifiers, Static Methods and Properties, Inheritance | [9](09-oop-fundamental.md) |
 | More OOP Concepts: Polymorphism, Abstract classes, Interfaces, Traits, Namespaces, Magic methods, Dependency Injection, Type Declarations | [10](10-oop-lanjutan.md) |
 | Popular Frameworks (Laravel, Symfony), Package Management (Composer, Packagist, Autoloading) | [11](11-composer-framework.md) |
@@ -45,7 +45,7 @@ PHP melengkapi seri course Anda dari sudut **bahasa dan aplikasi web**: Docker/K
 | External Integrations (cURL, Guzzle), PSR Standards (PHP-FIG) | [13](13-integrasi-psr.md) |
 | Advanced PHP Topics: Performance Optimization (Profiling Techniques, Caching Strategies, Memory Management, Configuration Tuning, Opcode Caching), Debugging Tools (Xdebug, Zend Debugger) | [14](14-performance-debugging.md) |
 | System Interactions (Executing System Commands, Process Control, Environment Variables, Configuration Files), Web Servers (Apache, Nginx, PHP-FPM) | [15](15-system-web-server.md) |
-| Related Roadmaps pada PDF (Backend Development, DevOps Engineering, System Design, Software Architect) dan *Visit DevOps Beginner Roadmap* | Rujukan lanjutan di [Penutup Modul 15](15-system-web-server.md#penutup-course) |
+| Related Roadmaps pada PDF (Backend Development, DevOps Engineering, System Design, Software Architect) dan *Visit DevOps Beginner Roadmap* | Tabel *Roadmap Terkait* di [Penutup Modul 15](15-system-web-server.md#roadmap-terkait) |
 
 ## Cara Menggunakan Materi Ini
 
@@ -67,9 +67,9 @@ PHP merilis versi minor setiap November, dan framework di sekitarnya berubah cuk
 
 Pernyataan tentang status dukungan, tanggal rilis, dan fitur versi terbaru (PHP 8.5 dan 8.6, Laravel 13) diambil dari situs resmi pada saat materi disusun.
 
-Contoh kode berlabel nama file pada Modul 2–10, micro-framework di Modul 11, contoh `curl`, `curl_multi`, dan PSR di Modul 13, serta contoh CLI di Modul 14–15 **telah dijalankan** pada **PHP 8.3.6** dan keluarannya dicocokkan dengan teks; contoh server web (Modul 6) diuji dengan `php -S` dan `curl`, dan contoh Nginx 1.24 + PHP-FPM 8.3 di Modul 15 dijalankan dan diverifikasi. Alat kualitas di Modul 12 diuji langsung: **PHPStan 2.4**, **PHP CS Fixer 3.x**, dan **PHP_CodeSniffer 3.7**, sedangkan logika test PHPUnit dijalankan memakai PHPUnit 9.6 (kode ditulis dengan gaya PHPUnit 10+). Proyek Composer lokal di Modul 11 diuji dengan Composer 2.7.
+Contoh kode berlabel nama file pada Modul 2–10 (termasuk bagian *Advanced Database Techniques* di Modul 8, yang diuji pada **SQLite 3.45** dan PHP 8.3.6), micro-framework di Modul 11, contoh `curl`, `curl_multi`, dan PSR di Modul 13, serta contoh CLI di Modul 14–15 **telah dijalankan** pada **PHP 8.3.6** dan keluarannya dicocokkan dengan teks; contoh server web (Modul 6) diuji dengan `php -S` dan `curl`, dan contoh Nginx 1.24 + PHP-FPM 8.3 di Modul 15 dijalankan dan diverifikasi. Alat kualitas di Modul 12 diuji langsung: **PHPStan 2.4**, **PHP CS Fixer 3.x**, dan **PHP_CodeSniffer 3.7**, sedangkan logika test PHPUnit dijalankan memakai PHPUnit 9.6 (kode ditulis dengan gaya PHPUnit 10+). Proyek Composer lokal di Modul 11 diuji dengan Composer 2.7.
 
-Bagian yang **belum dijalankan** pada lingkungan penyusunan (tidak ada akses Packagist, Docker, atau IDE) mengikuti dokumentasi resmi dan ditandai di dalam materi. Termasuk di dalamnya: Laravel dan Symfony (Modul 11), Guzzle dan Monolog (Modul 11 dan 13), **Pest** (Modul 12), MySQL/MySQLi dan Docker Compose (Modul 8 dan 15), Apache dan systemd (Modul 15), workflow GitHub Actions, step debugging Xdebug di IDE (Modul 14), serta contoh yang membutuhkan **PHP 8.4, 8.5, atau 8.6** (property hooks, pipe operator, partial function application, dan penanganan error stream PHP 8.6). Nomor versi pada contoh tersebut hanya contoh.
+Bagian yang **belum dijalankan** pada lingkungan penyusunan (tidak ada akses Packagist, Docker, atau IDE) mengikuti dokumentasi resmi dan ditandai di dalam materi. Termasuk di dalamnya: Laravel dan Symfony (Modul 11), Guzzle dan Monolog (Modul 11 dan 13), **Pest** (Modul 12), MySQL/MySQLi, contoh *stored procedure* MySQL, dan Docker Compose (Modul 8 dan 15), Apache dan systemd (Modul 15), workflow GitHub Actions, step debugging Xdebug di IDE (Modul 14), serta contoh yang membutuhkan **PHP 8.4, 8.5, atau 8.6** (property hooks, pipe operator, partial function application, dan penanganan error stream PHP 8.6). Nomor versi pada contoh tersebut hanya contoh.
 
 Beberapa contoh menampilkan nilai yang bergantung pada mesin (waktu, `memory_limit`, path file, ID acak, versi `curl`). Pada kasus itu teks menjelaskan nilai mana yang akan berbeda di mesin Anda.
 
